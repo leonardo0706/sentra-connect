@@ -24,9 +24,7 @@ jobs:
           java-version: '19'
 
       - name: Preparar Android SDK
-        run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+        run: touch local.properties
 
       - name: Configurar permissao do Gradle
         run: chmod +x ./gradlew
