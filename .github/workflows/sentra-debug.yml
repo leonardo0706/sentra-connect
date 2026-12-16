@@ -1,0 +1,42 @@
+name: Sentra Connect - APK de teste
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - develop-sentra
+
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout do projeto e submodulos
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Preparar Java 19
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '19'
+
+      - name: Preparar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configurar permissao do Gradle
+        run: chmod +x ./gradlew
+
+      - name: Compilar APK debug
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Publicar APK para download
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentra-connect-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
