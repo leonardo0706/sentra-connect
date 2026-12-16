@@ -22,9 +22,18 @@ jobs:
         with:
           name: sentra-connect-demo
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Enable KVM access
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::KVM unavailable on runner"
+            exit 1
+          fi
+          sudo chmod a+rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
       - name: Smoke test Android 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          disable-linux-hw-accel: false
           api-level: 35
           arch: x86_64
           target: google_apis
