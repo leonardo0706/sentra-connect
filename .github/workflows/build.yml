@@ -22,3 +22,19 @@ jobs:
         with:
           name: sentra-connect-demo
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Smoke test Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n br.com.sentraconnect.demo/.MainActivity
+            sleep 8
+            adb logcat -d -s AndroidRuntime:E > crash.log
+            cat crash.log
+            adb shell pidof br.com.sentraconnect.demo
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep br.com.sentraconnect.demo
+            if grep -q 'FATAL EXCEPTION' crash.log; then exit 1; fi
