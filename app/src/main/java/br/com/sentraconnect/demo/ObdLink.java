@@ -22,15 +22,15 @@ class ObdLink extends Thread {
  volatile boolean dtcBusy=false;
  synchronized boolean requestDtc(){if(stopped||!fresh()||dtcBusy)return false;dtcResult=null;dtcBusy=true;dtcRequested=true;return true;}
  void readDtc() throws IOException {
- StringBuilder report=new StringBuilder("Leitura real • somente consulta\n");
+ StringBuilder report=new StringBuilder("Leitura real • somente consulta\nData: "+new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss",new Locale("pt","BR")).format(new java.util.Date())+"\n");
  try {
  String protocol=cmd("ATDPN").trim();report.append("Protocolo: ").append(protocol).append("\n");
- String[] commands={"03","07","0A","0101"};
- String[] names={"Confirmadas","Pendentes","Permanentes","MIL / contagem"};
+ String[] commands={"03","07","0A","0101","0902"};
+ String[] names={"Confirmadas","Pendentes","Permanentes","MIL / contagem","VIN (resposta bruta para validação)"};
  for(int i=0;i<commands.length;i++){
  String raw=cmd(commands[i]);report.append("\n").append(names[i]).append(": ").append(raw.trim().replaceAll("[\\r\\n]+"," / ")).append("\n");
  if(i<3)report.append(decodeRealDtc(raw,commands[i],protocol)).append("\n");
- else {double v=parse(raw,"01",1,1,0);if(!Double.isNaN(v))report.append("MIL: ").append(((int)v&128)!=0?"ligada":"desligada").append("; contagem ECU: ").append((int)v&127).append("\n");}
+ else if(i==3) {double v=parse(raw,"01",1,1,0);if(!Double.isNaN(v))report.append("MIL: ").append(((int)v&128)!=0?"ligada":"desligada").append("; contagem ECU: ").append((int)v&127).append("\n");else report.append("MIL indisponível; não presumir luz apagada.\n");} else report.append("VIN ainda não decodificado automaticamente; compare a resposta bruta.\n");
  }
  }catch(IOException e){report.append("\nLeitura interrompida: ").append(e.getMessage());throw e;}
  finally{dtcResult=report.toString();dtcBusy=false;}
