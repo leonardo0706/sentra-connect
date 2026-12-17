@@ -14,6 +14,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Fetch experimental Android Auto projection library
+        run: |
+          mkdir -p lib
+          curl --fail --location --retry 3 --output lib/aauto.aar https://raw.githubusercontent.com/Rilard-T/AA-Mazda-Monitor/master/lib/aauto.aar
+          unzip -t lib/aauto.aar >/dev/null
       - run: gradle :app:assembleDebug --no-daemon
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
