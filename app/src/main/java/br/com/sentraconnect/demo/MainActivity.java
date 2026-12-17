@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
  void stopLink(){ObdLink old=link;link=null;if(old!=null){old.close();previousLog=old.report();}status="Desconectado";}
  @Override protected void onDestroy(){stopLink();super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42&&g.length>0&&g[0]==0)chooseDevice();}
- void settings(){new AlertDialog.Builder(this).setTitle("Sentra Connect 0.8.1").setItems(new String[]{"Conectar ELM327 Bluetooth Classic","Voltar ao modo demonstração","Desconectar OBD2","Diagnóstico da comunicação","Teste simulado de respostas","Monitoramento técnico"},(d,i)->{if(i==0)chooseDevice();else if(i==3)diagnostics();else if(i==4)parserTest();else if(i==5)sensors();else{stopLink();real=i==2;dash.invalidate();}}).setNegativeButton("Fechar",null).show();}
+ void settings(){new AlertDialog.Builder(this).setTitle("Sentra Connect 0.8.2").setItems(new String[]{"Conectar ELM327 Bluetooth Classic","Voltar ao modo demonstração","Desconectar OBD2","Diagnóstico da comunicação","Teste simulado de respostas","Monitoramento técnico"},(d,i)->{if(i==0)chooseDevice();else if(i==3)diagnostics();else if(i==4)parserTest();else if(i==5)sensors();else{stopLink();real=i==2;dash.invalidate();}}).setNegativeButton("Fechar",null).show();}
 
  @Override public void onCreate(Bundle b){super.onCreate(b);dash=new Dashboard();setContentView(dash);if(android.os.Build.VERSION.SDK_INT>=30){dash.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});dash.requestApplyInsets();}}
  class Dashboard extends View {
