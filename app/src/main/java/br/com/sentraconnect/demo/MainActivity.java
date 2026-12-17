@@ -10,6 +10,9 @@ public class MainActivity extends Activity {
  volatile boolean real=false;
  volatile String status="Desconectado";
  volatile ObdLink link;
+ String previousLog="Nenhuma conexão iniciada.";
+ void diagnostics(){ObdLink l=link;String report=l==null?previousLog:l.report();new AlertDialog.Builder(this).setTitle("Diagnóstico OBD2").setMessage(report).setNeutralButton("Copiar",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnóstico OBD2",report));}).setPositiveButton("Fechar",null).show();}
+ void parserTest(){new AlertDialog.Builder(this).setTitle("Teste simulado — sem scanner").setMessage(ObdLink.selfTest()).setPositiveButton("OK",null).show();}
  void chooseDevice(){
  if(android.os.Build.VERSION.SDK_INT>=31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT")!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"},42);return;}
  android.bluetooth.BluetoothManager manager=getSystemService(android.bluetooth.BluetoothManager.class);
@@ -20,10 +23,10 @@ public class MainActivity extends Activity {
  String[] names=new String[devices.size()];for(int i=0;i<names.length;i++)names[i]=devices.get(i).getName()+" • "+devices.get(i).getAddress();
  new AlertDialog.Builder(this).setTitle("Adaptador OBD2 pareado").setItems(names,(d,i)->{stopLink();real=true;status="Conectando";link=new ObdLink(devices.get(i));link.start();dash.invalidate();}).setNegativeButton("Cancelar",null).show();
  }
- void stopLink(){ObdLink old=link;link=null;if(old!=null)old.close();status="Desconectado";}
+ void stopLink(){ObdLink old=link;link=null;if(old!=null){old.close();previousLog=old.report();}status="Desconectado";}
  @Override protected void onDestroy(){stopLink();super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42&&g.length>0&&g[0]==0)chooseDevice();}
- void settings(){new AlertDialog.Builder(this).setTitle("Sentra Connect 0.3.0").setItems(new String[]{"Conectar ELM327 Bluetooth Classic","Voltar ao modo demonstração","Desconectar OBD2"},(d,i)->{if(i==0)chooseDevice();else{stopLink();real=i==2;dash.invalidate();}}).setNegativeButton("Fechar",null).show();}
+ void settings(){new AlertDialog.Builder(this).setTitle("Sentra Connect 0.3.1").setItems(new String[]{"Conectar ELM327 Bluetooth Classic","Voltar ao modo demonstração","Desconectar OBD2","Diagnóstico da comunicação","Teste simulado de respostas"},(d,i)->{if(i==0)chooseDevice();else if(i==3)diagnostics();else if(i==4)parserTest();else{stopLink();real=i==2;dash.invalidate();}}).setNegativeButton("Fechar",null).show();}
 
  @Override public void onCreate(Bundle b){super.onCreate(b);dash=new Dashboard();setContentView(dash);if(android.os.Build.VERSION.SDK_INT>=30){dash.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});dash.requestApplyInsets();}}
  class Dashboard extends View {
