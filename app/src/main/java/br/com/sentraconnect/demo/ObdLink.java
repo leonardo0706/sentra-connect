@@ -17,6 +17,24 @@ class ObdLink extends Thread {
  double value(int id){Reading r=readings.get(id);return fresh()&&r!=null&&SystemClock.elapsedRealtime()-r.time<30000?r.value:Double.NaN;}
  static double decode(String response,int id){String h=String.format(Locale.US,"%02X",id);switch(id){case 4:case 17:case 47:return parse(response,h,1,255.0/100,0);case 15:return parse(response,h,1,1,-40);case 16:return parse(response,h,2,100,0);case 66:return parse(response,h,2,1000,0);case 6:case 7:return (parse(response,h,1,1,0)-128)*100/128;case 14:return parse(response,h,1,2,-64);case 11:return parse(response,h,1,1,0);default:return Double.NaN;}}
  void extra(int id)throws IOException{if(available(id))readings.put(id,new Reading(decode(cmd(String.format(Locale.US,"01%02X",id)),id)));}
+ volatile boolean cvtRequested=false,cvtBusy=false;
+ volatile String cvtResult=null;
+ synchronized boolean requestCvt(){if(stopped||!fresh()||dtcBusy||cvtBusy)return false;cvtResult=null;cvtBusy=true;cvtRequested=true;return true;}
+ void readCvt() {
+ StringBuilder b=new StringBuilder("CVT • verificação experimental, somente leitura\nData: "+new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss",new Locale("pt","BR")).format(new java.util.Date())+"\n");
+ try{
+  String[] commands={"ATI","ATDP","ATDPN","0105"};
+  String[] labels={"Identificação ELM327","Protocolo ativo","Código do protocolo","Temperatura do motor (controle OBD2, NÃO CVT)"};
+  for(int i=0;i<commands.length;i++){
+   String raw=cmd(commands[i]);b.append(labels[i]).append(": ").append(raw.trim().replaceAll("[\\r\\n]+"," / ")).append("\n");
+   if(i==3){double t=parse(raw,"05",1,1,-40);b.append("Motor: ").append(Double.isNaN(t)?"sem leitura válida":String.format(Locale.US,"%.1f °C",t)).append("\n");}
+  }
+  b.append("\nTemperatura CVT: INDISPONÍVEL (nenhum comando Nissan validado nesta versão).\n");
+  b.append("A comunicação OBD2 com o motor NÃO confirma acesso ao módulo CVT.\n");
+  b.append("Não foram enviados comandos de escrita, reset ou calibração.\n");
+ }catch(Exception e){b.append("\nVerificação incompleta: ").append(e.getClass().getSimpleName()).append(" ").append(e.getMessage());}
+ finally{cvtResult=b.toString();cvtBusy=false;}
+ }
  volatile boolean dtcRequested=false;
  volatile String dtcResult=null;
  volatile boolean dtcBusy=false;
@@ -60,7 +78,7 @@ class ObdLink extends Thread {
  synchronized String report(){return "Estado: "+status+"\nEtapa: "+stage+"\n\n"+String.join("\n",log);}
  boolean fresh(){return !stopped&&updated>0&&SystemClock.elapsedRealtime()-updated<6000;}
  void disconnectSocket(){BluetoothSocket s=socket;if(s!=null)try{s.close();}catch(IOException ignored){}}
- void close(){stopped=true;dtcRequested=false;dtcBusy=false;disconnectSocket();interrupt();}
+ void close(){stopped=true;dtcRequested=false;dtcBusy=false;cvtRequested=false;cvtBusy=false;disconnectSocket();interrupt();}
  String cmd(String command)throws IOException{
  BluetoothSocket s=socket;OutputStream out=s.getOutputStream();InputStream in=s.getInputStream();out.write((command+"\r").getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.flush();
  StringBuilder b=new StringBuilder();long deadline=SystemClock.elapsedRealtime()+("0100".equals(command)?15000:5000);
@@ -78,6 +96,6 @@ class ObdLink extends Thread {
  final BluetoothSocket pending=socket;java.util.concurrent.ScheduledExecutorService timer=java.util.concurrent.Executors.newSingleThreadScheduledExecutor();try{timer.schedule(()->{try{pending.close();}catch(IOException ignored){}},12,java.util.concurrent.TimeUnit.SECONDS);pending.connect();}finally{timer.shutdownNow();}
  if(stopped)return;stage="ELM327";status="Inicializando";cmd("ATZ");cmd("ATE0");cmd("ATL0");cmd("ATS0");cmd("ATH0");cmd("ATSP0");String version=cmd("ATI");note("Versão informada: "+version.trim());
  stage="ECU";status="Consultando ECU";double raw=parse(cmd("0100"),"00",4,1,0);if(Double.isNaN(raw))throw new IOException("ECU sem resposta válida ao PID 00");long mask=(long)raw;mask1=mask;mask2=0;mask3=0;readings.clear();discovered=false;if(supports(mask1,32)){double m=parse(cmd("0120"),"20",4,1,0);if(!Double.isNaN(m))mask2=(long)m;}if(supports(mask2,32)){double m=parse(cmd("0140"),"40",4,1,0);if(!Double.isNaN(m))mask3=(long)m;}discovered=true;int extraIndex=0;note("PIDs 01–20: "+Long.toHexString(mask));note("Protocolo: "+cmd("ATDP").trim());
- while(!stopped){speed=supports(mask,13)?pid("0D",1,1,0):Double.NaN;rpm=supports(mask,12)?pid("0C",2,4,0):Double.NaN;temp=supports(mask,5)?pid("05",1,1,-40):Double.NaN;String v=cmd("ATRV").trim();try{volts=Double.parseDouble(v.replace("V","").trim());}catch(NumberFormatException e){volts=Double.NaN;}if(Double.isNaN(speed)&&Double.isNaN(rpm)&&Double.isNaN(temp))throw new IOException("Sem dados dos PIDs principais");updated=SystemClock.elapsedRealtime();status="Conectado";failures=0;extra(IDS[extraIndex++%IDS.length]);if(dtcRequested){dtcRequested=false;readDtc();}Thread.sleep(250);}
+ while(!stopped){speed=supports(mask,13)?pid("0D",1,1,0):Double.NaN;rpm=supports(mask,12)?pid("0C",2,4,0):Double.NaN;temp=supports(mask,5)?pid("05",1,1,-40):Double.NaN;String v=cmd("ATRV").trim();try{volts=Double.parseDouble(v.replace("V","").trim());}catch(NumberFormatException e){volts=Double.NaN;}if(Double.isNaN(speed)&&Double.isNaN(rpm)&&Double.isNaN(temp))throw new IOException("Sem dados dos PIDs principais");updated=SystemClock.elapsedRealtime();status="Conectado";failures=0;extra(IDS[extraIndex++%IDS.length]);if(dtcRequested){dtcRequested=false;readDtc();}if(cvtRequested){cvtRequested=false;readCvt();}Thread.sleep(250);}
  }catch(Exception e){updated=0;discovered=false;readings.clear();if(!stopped){failures++;note(stage+": "+e.getClass().getSimpleName()+" "+e.getMessage());status=failures<3?"Reconectando":"Falha "+stage;}}finally{disconnectSocket();}if(!stopped&&failures<3)try{Thread.sleep(2000);}catch(InterruptedException e){break;}}}
 }
