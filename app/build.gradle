@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' }
 android { namespace 'br.com.sentraconnect.demo'; compileSdk 35
- defaultConfig { applicationId 'br.com.sentraconnect.demo'; minSdk 28; targetSdk 35; versionCode 9; versionName '0.8.0-preview' }
+ defaultConfig { applicationId 'br.com.sentraconnect.demo'; minSdk 28; targetSdk 35; versionCode 10; versionName '0.8.1' }
 }
