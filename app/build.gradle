@@ -1,6 +1,10 @@
 plugins { id 'com.android.application' }
 android { namespace 'br.com.sentraconnect.demo'; compileSdk 35
- defaultConfig { applicationId 'br.com.sentraconnect.demo'; minSdk 28; targetSdk 35; versionCode 16; versionName '0.9.3-aa-diagnostics-ui' }
+ defaultConfig { applicationId 'br.com.sentraconnect.demo'; minSdk 28; targetSdk 35; versionCode 17; versionName '0.9.4-aa-support-v4' }
 }
 
-dependencies { implementation files('../lib/aauto.aar') }
+dependencies {
+ implementation files('../lib/aauto.aar')
+ // The experimental projection SDK loads legacy android.support.v4.app.FragmentManager at runtime.
+ implementation 'com.android.support:support-v4:28.0.0'
+}
