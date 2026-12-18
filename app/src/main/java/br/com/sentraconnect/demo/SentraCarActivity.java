@@ -8,7 +8,9 @@ import com.google.android.apps.auto.sdk.CarActivity;
 /** Static projection-only proof of concept: no OBD connection and no fabricated live values. */
 public class SentraCarActivity extends CarActivity {
  @Override public void onCreate(Bundle state){
+  AaDiagnostics.record(this,"CarActivity.onCreate before super");
   super.onCreate(state);
+  AaDiagnostics.record(this,"CarActivity.onCreate after super");
   LinearLayout root=new LinearLayout(this);
   root.setOrientation(LinearLayout.VERTICAL);
   root.setGravity(Gravity.CENTER);
@@ -26,5 +28,6 @@ public class SentraCarActivity extends CarActivity {
   note.setTextSize(12);note.setTextColor(Color.LTGRAY);note.setGravity(Gravity.CENTER);
   root.addView(note);
   setContentView(root);
+  AaDiagnostics.record(this,"CarActivity.setContentView OK");
  }
 }
