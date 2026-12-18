@@ -65,32 +65,56 @@ public class SentraCarActivity extends CarActivity {
    float w=getWidth(),h=getHeight(),scale=Math.min(w/960f,h/440f);
    if(scale<=0)return;
    c.save();c.translate((w-960*scale)/2,(h-440*scale)/2);c.scale(scale,scale);
-   rect(c,0,0,162,440,0xff10151d);txt(c,"SENTRA",18,32,21,Color.WHITE,true);
-   txt(c,"CONNECT",18,53,17,0xffff3949,true);
-   rect(c,12,76,138,52,0xffa92536);txt(c,"◉  Painel",24,108,18,Color.WHITE,true);
-   rect(c,12,136,138,52,0xff151b23);txt(c,"≋  Sensores",24,168,16,0xffaab4c3,false);
-   rect(c,12,196,138,52,0xff151b23);txt(c,"!  Diagnóstico",24,228,15,0xffaab4c3,false);
-   rect(c,12,256,138,52,0xff151b23);txt(c,"⚙  Config.",24,288,16,0xffaab4c3,false);
-   rect(c,12,316,138,52,0xff151b23);txt(c,"↗  Viagens",24,348,16,0xffaab4c3,false);
-   txt(c,"PAINEL DO VEÍCULO",180,31,19,Color.WHITE,true);
-   txt(c,"SV 2.0 CVT  •  2015",180,51,13,0xffaab4c3,false);
+   // V0.9.7-A: hybrid Nissan cockpit, presentation only.
+   rect(c,0,0,158,440,0xff11151c);
+   rect(c,0,0,5,440,0xffb82335);
+   txt(c,"SENTRA",18,36,24,Color.WHITE,true);
+   txt(c,"CONNECT",18,58,16,0xffff4355,true);
+   rect(c,12,90,134,56,0xff84212f);
+   txt(c,"◉  PAINEL",24,125,17,Color.WHITE,true);
+   txt(c,"MONITOR OBD2",20,186,13,0xff9ba5b3,false);
+   txt(c,"Motor",20,217,15,0xffd5dce5,false);
+   txt(c,"Transmissão",20,245,15,0xffd5dce5,false);
+   txt(c,"Sensores",20,273,15,0xffd5dce5,false);
+   txt(c,"Conecte o ELM327",17,395,12,0xff9ba5b3,false);
+   txt(c,"pelo celular",17,413,12,0xff9ba5b3,false);
+   txt(c,"PAINEL DIGITAL",177,34,21,Color.WHITE,true);
+   txt(c,"SENTRA CONNECT  •  TELEMETRIA",178,54,12,0xffaab4c3,false);
    ObdLink link=ObdSession.get();
    boolean connected=link!=null&&link.fresh();
-   String status=connected?"OBD2 ONLINE":link!=null?"OBD2 SEM DADOS":"SEM OBD2 • CONECTE NO CELULAR";
-   rect(c,680,13,264,32,0xff202630);
-   txt(c,status,691,34,13,connected?0xff66d9a2:0xffffb65c,true);
-   double t=(SystemClock.elapsedRealtime()-start)/1000.0;
+   String status=connected?"● OBD2 CONECTADO":link!=null?"● OBD2 SEM DADOS":"● AGUARDANDO OBD2";
+   rect(c,721,14,223,34,0xff202630);
+   txt(c,status,731,36,13,connected?0xff63dda2:0xffffb65c,true);
    double sp=connected?link.speed:Double.NaN;
    double rpm=connected?link.rpm/1000:Double.NaN;
-   rect(c,176,66,768,250,0xff121820);
-   gauge(c,347,177,"VELOCIDADE",Double.isNaN(sp)?"—":""+(int)sp,"km/h",Double.isNaN(sp)?0:(float)(sp/220),220);
-   gauge(c,773,177,"ROTAÇÃO",Double.isNaN(rpm)?"—":String.format(new Locale("pt","BR"),"%.1f",rpm),"x1000 rpm",Double.isNaN(rpm)?0:(float)(rpm/8),8);
-   rect(c,524,85,72,60,0xff242c37);txt(c,"—",551,116,30,Color.WHITE,true);
-   txt(c,"CVT",541,135,12,0xffaab4c3,false);
-   c.save();c.translate(560,211);c.scale(.82f,.82f);c.translate(-480,-220);car(c);c.restore();
-   tile(c,176,326,184,"Motor",connected&&!Double.isNaN(link.temp)?(int)link.temp+" °C":"—");tile(c,370,326,184,"CVT","—");
-   tile(c,564,326,184,"Tensão adaptador",connected&&!Double.isNaN(link.volts)?String.format(new Locale("pt","BR"),"%.1f V",link.volts):"—");tile(c,758,326,186,"Combustível",connected&&!Double.isNaN(link.value(47))?String.format(new Locale("pt","BR"),"%.0f %%",link.value(47)):"—");
-   txt(c,"OBD2 • Consumo —   •   Autonomia —   •   CVT não validado",180,423,13,0xffaab4c3,false);
+   rect(c,173,70,771,244,0xff141922);
+   // RPM: secondary round dial.
+   gauge(c,358,181,"ROTAÇÃO",Double.isNaN(rpm)?"—":String.format(new Locale("pt","BR"),"%.1f",rpm),"x1000 rpm",Double.isNaN(rpm)?0:(float)(rpm/8),8);
+   // Large, central speed readout: prominent at a glance.
+   rect(c,497,100,228,155,0xff0b1018);
+   rect(c,497,100,228,5,0xffd52b42);
+   p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+   p.setColor(Color.WHITE);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(86);
+   c.drawText(Double.isNaN(sp)?"—":""+(int)sp,611,199,p);
+   p.setColor(0xffb7c2ce);p.setTypeface(Typeface.DEFAULT);p.setTextSize(19);
+   c.drawText("km/h",611,231,p);p.setTextAlign(Paint.Align.LEFT);
+   txt(c,"VELOCIDADE",550,282,16,0xffb7c2ce,true);
+   // Visual status on right; no invented gear position.
+   rect(c,757,111,164,59,0xff202630);
+   txt(c,"LEITURA REAL",769,135,12,0xff9ba5b3,false);
+   txt(c,connected?"ATIVA":"INDISPONÍVEL",769,158,16,connected?0xff63dda2:0xffffb65c,true);
+   rect(c,757,185,164,91,0xff202630);
+   txt(c,"TRANSMISSÃO",769,208,12,0xff9ba5b3,false);
+   txt(c,"CVT",769,237,23,Color.WHITE,true);
+   txt(c,"Sensor não validado",769,260,12,0xff9ba5b3,false);
+   String motor=connected&&!Double.isNaN(link.temp)?(int)link.temp+" °C":"—";
+   String voltage=connected&&!Double.isNaN(link.volts)?String.format(new Locale("pt","BR"),"%.1f V",link.volts):"—";
+   String fuel=connected&&!Double.isNaN(link.value(47))?String.format(new Locale("pt","BR"),"%.0f %%",link.value(47)):"—";
+   tile(c,173,324,185,"TEMP. MOTOR",motor);
+   tile(c,368,324,185,"TENSÃO ELM327",voltage);
+   tile(c,563,324,185,"COMBUSTÍVEL",fuel);
+   tile(c,758,324,186,"CONSUMO MÉDIO","—");
+   txt(c,"AUTONOMIA —  •  Consumo pendente de validação  •  Somente leitura",177,423,13,0xffaab4c3,false);
    c.restore();postInvalidateDelayed(250);
   }
  }
