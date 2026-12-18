@@ -5,7 +5,7 @@ import android.graphics.*;
 import android.view.View;
 import com.google.android.apps.auto.sdk.CarActivity;
 import java.util.Locale;
-/** Android Auto full dashboard preview. All readings are simulated, not OBD data. */
+/** Android Auto full dashboard. Reads the active phone-started OBD session, when available. */
 public class SentraCarActivity extends CarActivity {
  @Override public void onCreate(Bundle state){
   AaDiagnostics.record(this,"CarActivity.onCreate before super");
@@ -17,7 +17,7 @@ public class SentraCarActivity extends CarActivity {
  private final class CarDashboard extends View {
   final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   long start=SystemClock.elapsedRealtime();
-  CarDashboard(){super(SentraCarActivity.this);setContentDescription("Painel completo Sentra Connect. Todos os valores são simulados, sem conexão OBD2.");}
+  CarDashboard(){super(SentraCarActivity.this);setContentDescription("Painel completo Sentra Connect. Dados OBD2 quando conectados; campos não suportados indisponíveis.");}
   void txt(Canvas c,String s,float x,float y,float size,int color,boolean bold){
    p.setStyle(Paint.Style.FILL);p.setShader(null);p.setColor(color);p.setTextSize(size);
    p.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));p.setTextAlign(Paint.Align.LEFT);c.drawText(s,x,y,p);
@@ -74,18 +74,23 @@ public class SentraCarActivity extends CarActivity {
    rect(c,12,316,138,52,0xff151b23);txt(c,"↗  Viagens",24,348,16,0xffaab4c3,false);
    txt(c,"PAINEL DO VEÍCULO",180,31,19,Color.WHITE,true);
    txt(c,"SV 2.0 CVT  •  2015",180,51,13,0xffaab4c3,false);
-   rect(c,722,13,222,32,0xff202630);txt(c,"DEMO • SEM OBD2",738,34,14,0xffffb65c,true);
+   ObdLink link=ObdSession.get();
+   boolean connected=link!=null&&link.fresh();
+   String status=connected?"OBD2 ONLINE":link!=null?"OBD2 SEM DADOS":"SEM OBD2 • CONECTE NO CELULAR";
+   rect(c,680,13,264,32,0xff202630);
+   txt(c,status,691,34,13,connected?0xff66d9a2:0xffffb65c,true);
    double t=(SystemClock.elapsedRealtime()-start)/1000.0;
-   double sp=65+18*Math.sin(t/5),rpm=2.1+.4*Math.sin(t/5);
+   double sp=connected?link.speed:Double.NaN;
+   double rpm=connected?link.rpm/1000:Double.NaN;
    rect(c,176,66,768,250,0xff121820);
-   gauge(c,347,177,"VELOCIDADE",""+(int)sp,"km/h",(float)(sp/220),220);
-   gauge(c,773,177,"ROTAÇÃO",String.format(new Locale("pt","BR"),"%.1f",rpm),"x1000 rpm",(float)(rpm/8),8);
-   rect(c,524,85,72,60,0xff242c37);txt(c,"D",551,116,30,Color.WHITE,true);
+   gauge(c,347,177,"VELOCIDADE",Double.isNaN(sp)?"—":""+(int)sp,"km/h",Double.isNaN(sp)?0:(float)(sp/220),220);
+   gauge(c,773,177,"ROTAÇÃO",Double.isNaN(rpm)?"—":String.format(new Locale("pt","BR"),"%.1f",rpm),"x1000 rpm",Double.isNaN(rpm)?0:(float)(rpm/8),8);
+   rect(c,524,85,72,60,0xff242c37);txt(c,"—",551,116,30,Color.WHITE,true);
    txt(c,"CVT",541,135,12,0xffaab4c3,false);
    c.save();c.translate(560,211);c.scale(.82f,.82f);c.translate(-480,-220);car(c);c.restore();
-   tile(c,176,326,184,"Motor","90 °C");tile(c,370,326,184,"CVT","84 °C");
-   tile(c,564,326,184,"Tensão adaptador","13,9 V");tile(c,758,326,186,"Combustível","62 %");
-   txt(c,"DEMO • Consumo "+String.format(new Locale("pt","BR"),"%.1f",12.4+1.5*Math.sin(t/7))+" km/l   •   Autonomia 420 km",180,423,13,0xffaab4c3,false);
+   tile(c,176,326,184,"Motor",connected&&!Double.isNaN(link.temp)?(int)link.temp+" °C":"—");tile(c,370,326,184,"CVT","—");
+   tile(c,564,326,184,"Tensão adaptador",connected&&!Double.isNaN(link.volts)?String.format(new Locale("pt","BR"),"%.1f V",link.volts):"—");tile(c,758,326,186,"Combustível",connected&&!Double.isNaN(link.value(47))?String.format(new Locale("pt","BR"),"%.0f %%",link.value(47)):"—");
+   txt(c,"OBD2 • Consumo —   •   Autonomia —   •   CVT não validado",180,423,13,0xffaab4c3,false);
    c.restore();postInvalidateDelayed(250);
   }
  }
