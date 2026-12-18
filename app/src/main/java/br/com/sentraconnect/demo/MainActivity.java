@@ -64,15 +64,15 @@ public class MainActivity extends Activity {
  java.util.ArrayList<android.bluetooth.BluetoothDevice> devices=new java.util.ArrayList<>(adapter.getBondedDevices());
  if(devices.isEmpty()){new AlertDialog.Builder(this).setMessage("Pareie o ELM327 nas configurações Bluetooth do Android primeiro.").setPositiveButton("OK",null).show();return;}
  String[] names=new String[devices.size()];for(int i=0;i<names.length;i++)names[i]=devices.get(i).getName()+" • "+devices.get(i).getAddress();
- new AlertDialog.Builder(this).setTitle("Adaptador OBD2 pareado").setItems(names,(d,i)->{stopLink();real=true;status="Conectando";link=new ObdLink(devices.get(i));link.start();dash.invalidate();}).setNegativeButton("Cancelar",null).show();
+ new AlertDialog.Builder(this).setTitle("Adaptador OBD2 pareado").setItems(names,(d,i)->{stopLink();real=true;status="Conectando";link=new ObdLink(devices.get(i));ObdSession.attach(link);link.start();dash.invalidate();}).setNegativeButton("Cancelar",null).show();
  }
- void stopLink(){ObdLink old=link;link=null;if(old!=null){old.close();previousLog=old.report();}status="Desconectado";}
- @Override protected void onDestroy(){stopLink();super.onDestroy();}
+ void stopLink(){ObdLink old=link;link=null;if(old!=null){previousLog=old.report();}ObdSession.disconnect();status="Desconectado";}
+ @Override protected void onDestroy(){/* Keep the OBD session alive while Android Auto is projected. */super.onDestroy();}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==42&&g.length>0&&g[0]==0)chooseDevice();}
  void aaReport(){String report=AaDiagnostics.report(this);new AlertDialog.Builder(this).setTitle("Diagnóstico Android Auto").setMessage(report).setNeutralButton("Compartilhar",(d,w)->shareText("Sentra Connect - diagnóstico Android Auto",report)).setNegativeButton("Fechar",null).setPositiveButton("Limpar",(d,w)->{AaDiagnostics.clear(this);}).show();}
  void settings(){new AlertDialog.Builder(this).setTitle("Sentra Connect 0.9.2 AA Diagnóstico").setItems(new String[]{"Conectar ELM327 Bluetooth Classic","Voltar ao modo demonstração","Desconectar OBD2","Diagnóstico da comunicação","Teste simulado de respostas","Monitoramento técnico","CVT • verificação experimental","Android Auto • relatório de falha"},(d,i)->{if(i==0)chooseDevice();else if(i==3)diagnostics();else if(i==4)parserTest();else if(i==5)sensors();else if(i==6)cvtExperimental();else if(i==7)aaReport();else{stopLink();real=i==2;dash.invalidate();}}).setNegativeButton("Fechar",null).show();}
 
- @Override public void onCreate(Bundle b){super.onCreate(b);dash=new Dashboard();setContentView(dash);if(android.os.Build.VERSION.SDK_INT>=30){dash.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});dash.requestApplyInsets();}}
+ @Override public void onCreate(Bundle b){super.onCreate(b);link=ObdSession.get();real=link!=null;dash=new Dashboard();setContentView(dash);if(android.os.Build.VERSION.SDK_INT>=30){dash.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});dash.requestApplyInsets();}}
  class Dashboard extends View {
  int page=0; double demoKm=0,demoLiters=0,demoSeconds=0; Paint p=new Paint(3); boolean running=true,alerts=true; double elapsed=0;long last=0;float scale,ox,oy;
  Dashboard(){super(MainActivity.this);setContentDescription("Sentra Connect, painel de demonstração sem dados reais.");}
