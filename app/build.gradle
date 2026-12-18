@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'br.com.sentraconnect.demo'; compileSdk 35
- defaultConfig { applicationId 'br.com.sentraconnect.demo'; minSdk 28; targetSdk 35; versionCode 14; versionName '0.9.1-aa-fix-preview' }
+ defaultConfig { applicationId 'br.com.sentraconnect.demo'; minSdk 28; targetSdk 35; versionCode 15; versionName '0.9.2-aa-diagnostics' }
 }
 
 dependencies { implementation files('../lib/aauto.aar') }
