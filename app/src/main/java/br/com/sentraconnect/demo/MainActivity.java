@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
  java.util.ArrayList<android.bluetooth.BluetoothDevice> devices=new java.util.ArrayList<>(adapter.getBondedDevices());
  if(devices.isEmpty()){new AlertDialog.Builder(this).setMessage("Pareie o ELM327 nas configurações Bluetooth do Android primeiro.").setPositiveButton("OK",null).show();return;}
  String[] names=new String[devices.size()];for(int i=0;i<names.length;i++)names[i]=devices.get(i).getName()+" • "+devices.get(i).getAddress();
- new AlertDialog.Builder(this).setTitle("Adaptador OBD2 pareado").setItems(names,(d,i)->{stopLink();real=true;status="Conectando";link=new ObdLink(devices.get(i));ObdSession.attach(link);link.start();dash.invalidate();}).setNegativeButton("Cancelar",null).show();
+ new AlertDialog.Builder(this).setTitle("Adaptador OBD2 pareado").setItems(names,(d,i)->{stopLink();real=true;status="Conectando";link=new ObdLink(devices.get(i));ObdSession.attach(link);prefs().edit().putString("last_obd_address",devices.get(i).getAddress()).apply();link.start();dash.invalidate();}).setNegativeButton("Cancelar",null).show();
  }
  void stopLink(){ObdLink old=link;link=null;if(old!=null){previousLog=old.report();}ObdSession.disconnect();status="Desconectado";}
  @Override protected void onDestroy(){/* Keep the OBD session alive while Android Auto is projected. */super.onDestroy();}
