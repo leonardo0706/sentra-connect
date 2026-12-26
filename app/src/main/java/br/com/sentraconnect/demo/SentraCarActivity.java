@@ -3,6 +3,11 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.graphics.*;
 import android.view.View;
+import android.view.MotionEvent;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.Context;
 import com.google.android.apps.auto.sdk.CarActivity;
 import java.util.Locale;
 /** Android Auto full dashboard. Reads the active phone-started OBD session, when available. */
@@ -14,9 +19,44 @@ public class SentraCarActivity extends CarActivity {
   setContentView(new CarDashboard());
   AaDiagnostics.record(this,"CarActivity.setContentView full dashboard OK");
  }
+ private volatile String connectionHint="";
+ private void connectFromCar(){
+  try{
+   ObdLink existing=ObdSession.get();
+   if(existing!=null&&!existing.stopped){connectionHint="Sessão já iniciada: "+existing.status;return;}
+   BluetoothManager manager=(BluetoothManager)getSystemService(Context.BLUETOOTH_SERVICE);
+   BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
+   if(adapter==null||!adapter.isEnabled()){connectionHint="Ative o Bluetooth no celular";return;}
+   if(android.os.Build.VERSION.SDK_INT>=31&&checkSelfPermission("android.permission.BLUETOOTH_CONNECT")!=android.content.pm.PackageManager.PERMISSION_GRANTED){connectionHint="Autorize Bluetooth no app do celular";return;}
+   java.util.Set<BluetoothDevice> bonded=adapter.getBondedDevices();
+   String last=getSharedPreferences("sentra_local",MODE_PRIVATE).getString("last_obd_address","");
+   BluetoothDevice selected=null;
+   for(BluetoothDevice d:bonded){if(d.getAddress().equals(last)){selected=d;break;}}
+   if(selected==null&&bonded.size()==1)selected=bonded.iterator().next();
+   if(selected==null){connectionHint="Selecione o ELM327 uma vez no celular";return;}
+   ObdLink link=new ObdLink(selected);ObdSession.attach(link);link.start();
+   connectionHint="Conectando ao ELM327...";
+  }catch(Exception e){connectionHint="Falha na conexão: "+e.getClass().getSimpleName();AaDiagnostics.record(this,"AA connect: "+e);}
+ }
  private final class CarDashboard extends View {
   final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   long start=SystemClock.elapsedRealtime();
+  @Override public boolean onTouchEvent(MotionEvent event){
+   if(event.getAction()==MotionEvent.ACTION_UP){
+    float scale=Math.min(getWidth()/960f,getHeight()/440f);
+    if(scale<=0)return true;
+    float x=(event.getX()-(getWidth()-960*scale)/2)/scale;
+    float y=(event.getY()-(getHeight()-440*scale)/2)/scale;
+    if(x>=12&&x<=150&&y>=330&&y<=430){
+     ObdLink current=ObdSession.get();
+     if(current!=null&&!current.stopped){ObdSession.disconnect();connectionHint="Desconectado";}else connectFromCar();
+     invalidate();
+    }
+    performClick();return true;
+   }
+   return true;
+  }
+  @Override public boolean performClick(){super.performClick();return true;}
   CarDashboard(){super(SentraCarActivity.this);setContentDescription("Painel completo Sentra Connect. Dados OBD2 quando conectados; campos não suportados indisponíveis.");}
   void txt(Canvas c,String s,float x,float y,float size,int color,boolean bold){
    p.setStyle(Paint.Style.FILL);p.setShader(null);p.setColor(color);p.setTextSize(size);
@@ -76,8 +116,9 @@ public class SentraCarActivity extends CarActivity {
    txt(c,"Motor",20,217,15,0xffd5dce5,false);
    txt(c,"Transmissão",20,245,15,0xffd5dce5,false);
    txt(c,"Sensores",20,273,15,0xffd5dce5,false);
-   txt(c,"Conecte o ELM327",17,395,12,0xff9ba5b3,false);
-   txt(c,"pelo celular",17,413,12,0xff9ba5b3,false);
+   rect(c,12,345,134,83,0xff243342);
+   txt(c,ObdSession.get()==null?"CONECTAR":"DESCONECTAR",19,381,15,Color.WHITE,true);
+   txt(c,"OBD2",19,406,15,0xff63dda2,true);
    txt(c,"PAINEL DIGITAL",177,34,21,Color.WHITE,true);
    txt(c,"SENTRA CONNECT  •  TELEMETRIA",178,54,12,0xffaab4c3,false);
    ObdLink link=ObdSession.get();
@@ -114,7 +155,7 @@ public class SentraCarActivity extends CarActivity {
    tile(c,368,324,185,"TENSÃO ELM327",voltage);
    tile(c,563,324,185,"COMBUSTÍVEL",fuel);
    tile(c,758,324,186,"CONSUMO MÉDIO","—");
-   txt(c,"AUTONOMIA —  •  Consumo pendente de validação  •  Somente leitura",177,423,13,0xffaab4c3,false);
+   txt(c,connectionHint.isEmpty()?"AUTONOMIA —  •  Consumo pendente de validação  •  Somente leitura":connectionHint,177,423,13,0xffaab4c3,false);
    c.restore();postInvalidateDelayed(250);
   }
  }
